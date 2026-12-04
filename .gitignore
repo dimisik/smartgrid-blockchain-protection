@@ -1,0 +1,10 @@
+# Binaries
+*.exe
+*.out
+bin/
+
+# IDE / OS
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
