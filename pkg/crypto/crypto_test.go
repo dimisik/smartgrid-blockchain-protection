@@ -69,3 +69,52 @@ func TestMerkleTreeAndLightClientProof(t *testing.T) {
 		t.Fatal("forged transaction must fail Merkle proof verification")
 	}
 }
+
+func TestMerkleEdgeCasesEmptyAndSingleLeaf(t *testing.T) {
+	// Empty tree deterministic root
+	emptyRoot := ComputeMerkleRoot(nil)
+	if len(emptyRoot) != 64 {
+		t.Fatalf("expected 64-char hex root for empty tree, got %q", emptyRoot)
+	}
+	if BuildMerkleProof(nil, 0) != nil {
+		t.Fatal("expected nil proof on empty tree")
+	}
+
+	// Single-leaf tree: empty proof path verifies directly against leaf hash
+	leaf := sha256.Sum256([]byte("only-tx"))
+	singleRoot := ComputeMerkleRoot([][]byte{leaf[:]})
+	proof := BuildMerkleProof([][]byte{leaf[:]}, 0)
+	if len(proof) != 0 {
+		t.Fatalf("expected 0 proof steps for 1-leaf tree, got %d", len(proof))
+	}
+	if !VerifyMerkleProof(leaf[:], proof, singleRoot) {
+		t.Fatal("single-leaf Merkle verification failed")
+	}
+}
+
+func BenchmarkEncryptDecryptSignVerify(b *testing.B) {
+	sender, _ := NewIdentity("DER1")
+	receiver, _ := NewIdentity("SUB1")
+	msg := []byte(`{"device":"DER1","sim_time_sec":3.0,"active_power_mw":0.4}`)
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		eph, nonce, ct, _ := EncryptFor(receiver.PublicKey, msg)
+		sig, _ := sender.Sign(ct)
+		_ = Verify(sender.PublicKey, ct, sig)
+		_, _ = receiver.DecryptWith(eph, nonce, ct)
+	}
+}
+
+func BenchmarkMerkleRootAndProof16(b *testing.B) {
+	leaves := make([][]byte, 16)
+	for i := range leaves {
+		h := sha256.Sum256([]byte{byte(i)})
+		leaves[i] = h[:]
+	}
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		root := ComputeMerkleRoot(leaves)
+		proof := BuildMerkleProof(leaves, i%16)
+		_ = VerifyMerkleProof(leaves[i%16], proof, root)
+	}
+}

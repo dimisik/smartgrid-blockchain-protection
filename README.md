@@ -50,8 +50,9 @@ flowchart LR
 Requires **Go 1.16+**:
 
 ```bash
-# 1. Run all unit, Merkle, Byzantine fault-tolerance (N >= 3m+1), and tamper-detection tests
+# 1. Run all unit, Merkle, ledger, APPMS, Byzantine (N >= 3m+1), and tamper-detection tests + microbenchmarks
 go test -v ./...
+go test -run=NONE "-bench=." ./pkg/...
 
 # 2. Run the live Figure 4 Adaptive Protection workflow + security attack validations
 go run ./cmd/gridchain-demo

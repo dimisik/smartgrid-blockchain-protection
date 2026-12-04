@@ -87,3 +87,32 @@ func TestPoWMiningAppendsValidBlock(t *testing.T) {
 		t.Fatalf("VerifyFullChain failed: %v", err)
 	}
 }
+
+func TestNewPBFTClusterRejectsTooFewNodes(t *testing.T) {
+	ids := make([]*crypto.Identity, 3)
+	for i := range ids {
+		ids[i], _ = crypto.NewIdentity(fmt.Sprintf("R%d", i+1))
+	}
+	if _, err := NewPBFTCluster("too-small", ids, 0); err == nil {
+		t.Fatal("expected error when creating PBFT cluster with <4 nodes")
+	}
+}
+
+func BenchmarkPBFT4Nodes(b *testing.B) {
+	ids := make([]*crypto.Identity, 4)
+	for i := range ids {
+		ids[i], _ = crypto.NewIdentity(fmt.Sprintf("R%d", i+1))
+	}
+	cluster, _ := NewPBFTCluster("bench-sc", ids, 0)
+	tx, _ := ledger.NewEncryptedTransaction(
+		ledger.TxMeasurement, "bench-sc", ids[1], ids[0].NodeID, ids[0].PublicKey,
+		ledger.RelayMeasurementPayload{DeviceID: "R2", ActivePowerMW: 1.5, BreakerClosed: true},
+	)
+	batch := []*ledger.Transaction{tx}
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		if _, err := cluster.ProposeAndCommit(batch); err != nil {
+			b.Fatal(err)
+		}
+	}
+}
