@@ -38,6 +38,31 @@ type Block struct {
 	Transactions []*Transaction `json:"transactions"`
 }
 
+func cloneBytes(b []byte) []byte {
+	if b == nil {
+		return nil
+	}
+	return append([]byte(nil), b...)
+}
+
+// Clone returns a deep copy of the block so each replica owns independent memory
+// (local tampering on one node must not silently mutate other nodes' ledgers).
+func (b *Block) Clone() *Block {
+	cp := &Block{Header: b.Header}
+	if b.Transactions != nil {
+		cp.Transactions = make([]*Transaction, len(b.Transactions))
+		for i, tx := range b.Transactions {
+			t := *tx
+			t.EphemeralPub = cloneBytes(tx.EphemeralPub)
+			t.Nonce = cloneBytes(tx.Nonce)
+			t.Ciphertext = cloneBytes(tx.Ciphertext)
+			t.Signature = cloneBytes(tx.Signature)
+			cp.Transactions[i] = &t
+		}
+	}
+	return cp
+}
+
 // NewBlock constructs a candidate block linked to prevHash with a computed Merkle root.
 func NewBlock(index uint64, chainID, prevHash, proposerID string, txs []*Transaction) *Block {
 	leafHashes := make([][]byte, len(txs))
@@ -123,7 +148,7 @@ func (bc *Blockchain) Append(block *Block, pubKeys map[string]*ecdsa.PublicKey) 
 		return errors.New("Merkle root mismatch: block transactions tampered")
 	}
 
-	bc.Blocks = append(bc.Blocks, block)
+	bc.Blocks = append(bc.Blocks, block.Clone())
 	return nil
 }
 

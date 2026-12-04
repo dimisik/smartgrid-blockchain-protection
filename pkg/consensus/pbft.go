@@ -71,7 +71,7 @@ func NewPBFTCluster(chainID string, identities []*crypto.Identity, netDelay time
 		pubKeys[id.NodeID] = id.PublicKey
 		bc := &ledger.Blockchain{
 			ChainID: chainID,
-			Blocks:  []*ledger.Block{genesis},
+			Blocks:  []*ledger.Block{genesis.Clone()},
 		}
 		nodes[i] = &PBFTNode{
 			Identity: id,
@@ -109,6 +109,11 @@ func (c *PBFTCluster) ProposeAndCommit(txs []*ledger.Transaction) (*PBFTResult, 
 	start := time.Now()
 	n := len(c.Nodes)
 	quorum := c.Quorum()
+
+	// View change: a non-honest leader cannot propose; rotate to the next honest node.
+	for i := 0; i < n && c.Nodes[c.LeaderIndex].Fault != Honest; i++ {
+		c.LeaderIndex = (c.LeaderIndex + 1) % n
+	}
 	leader := c.Nodes[c.LeaderIndex]
 
 	// Phase 1: PRE-PREPARE — Leader assembles candidate block and broadcasts to all N-1 peers.
